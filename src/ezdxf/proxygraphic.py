@@ -335,8 +335,6 @@ class ProxyGraphic:
                         yield transform(entity)
                 elif result:
                     yield transform(result)
-                if result:  # reset fill after each graphic entity
-                    self.fill = False
             else:
                 logger.debug(f"Unsupported feature ProxyGraphic.{name}()")
             index += size
@@ -383,7 +381,8 @@ class ProxyGraphic:
         self.marker_index = struct.unpack("<L", data)[0]
 
     def attribute_fill(self, data: bytes):
-        self.fill = bool(struct.unpack("<L", data)[0])
+        # The state is valid until the next command: 1 = always, 2 = never
+        self.fill = struct.unpack("<L", data)[0] == 1
 
     def attribute_true_color(self, data: bytes):
         self.reset_colors()

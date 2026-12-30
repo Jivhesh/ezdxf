@@ -236,7 +236,7 @@ class TestProxyGraphic:
             assert frame_box.extmin.y < location.y < frame_box.extmax.y
 
         arrows = [e for e in entities if e.dxftype() == "HATCH"]
-        assert len(arrows) > 0
+        assert len(arrows) == 4, "expected 4 filled arrowheads"
         for arrow in arrows:
             for vertex in hatch_vertices_in_wcs(arrow):
                 assert plane.from_wcs(vertex).z == pytest.approx(0)
@@ -335,6 +335,30 @@ def test_filled_polygon_returns_the_source_vertices(vertices):
     ).virtual_entities()
     for a, b in zip(hatch_vertices_in_wcs(hatch), vertices, strict=True):
         assert a.isclose(b)
+
+
+def test_fill_state_is_valid_until_the_next_fill_command():
+    def fill(state: int):
+        return ProxyGraphicTypes.ATTRIBUTE_FILL, struct.pack("<L", state)
+
+    def vertices(type_, *points):
+        return type_, struct.pack("<L", len(points)) + b"".join(
+            struct.pack("<3d", *p) for p in points
+        )
+
+    polygon = vertices(ProxyGraphicTypes.POLYGON, (0, 0, 0), (1, 0, 0), (1, 1, 0))
+    polyline = vertices(ProxyGraphicTypes.POLYLINE, (0, 0, 0), (1, 0, 0), (1, 1, 0))
+    data = make_proxy_graphic(
+        polygon, fill(1), polygon, polyline, polygon, fill(2), polygon, polygon
+    )
+    assert [e.dxftype() for e in ProxyGraphic(data).virtual_entities()] == [
+        "POLYLINE",  # the default state is not filled
+        "HATCH",
+        "POLYLINE",  # the command POLYLINE ignores the fill state, see #906
+        "HATCH",
+        "POLYLINE",
+        "POLYLINE",
+    ]
 
 
 def test_filled_polygon_without_a_plane():
